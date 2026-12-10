@@ -73,8 +73,9 @@ aside{background:#fff;border-left:1px solid #c9d6d8;padding:18px;display:flex;fl
 aside h2{margin:0 0 8px;font-size:19px;color:var(--teal);font-weight:800}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
-input[type=number],textarea{width:100%;font:inherit;font-size:16px;padding:9px 10px;border:2px solid #c9d6d8;border-radius:10px;color:var(--navy);background:#fff}
+input[type=number],input[type=text],textarea{width:100%;font:inherit;font-size:16px;padding:9px 10px;border:2px solid #c9d6d8;border-radius:10px;color:var(--navy);background:#fff}
 textarea{resize:vertical;min-height:64px}
+.plist{display:flex;flex-direction:column;gap:6px}.prow{display:grid;grid-template-columns:28px minmax(0,1fr) 44px;gap:6px;align-items:center}.prow b{color:var(--teal);text-align:right}.prow button{padding:0;font-size:20px;line-height:1;border-color:#c9d6d8;color:#5f7a80}
 .hint{font-size:13px;color:#5f7a80;margin:4px 0 0}
 .chk{display:flex;gap:8px;align-items:center;font-weight:600;font-size:15px;min-height:36px}
 .chk input{width:20px;height:20px;accent-color:var(--teal)}
@@ -124,6 +125,11 @@ body.proy .lastwin{display:flex}
   </section>
   <aside>
     <div>
+      <h2>Nombre del sorteo</h2>
+      <input type="text" id="nombre" maxlength="80" placeholder="Por ejemplo: Sorteo de Navidad">
+      <p class="hint">Es el título que se ve arriba. También puedes pulsar directamente sobre el título.</p>
+    </div>
+    <div>
       <h2>Papeletas en juego</h2>
       <div class="row">
         <div><label for="desde">Desde el nº</label><input type="number" id="desde" value="1" inputmode="numeric"></div>
@@ -138,8 +144,9 @@ body.proy .lastwin{display:flex}
     </div>
     <div>
       <h2>Premios</h2>
-      <textarea id="premios" rows="3"></textarea>
-      <p class="hint">Uno por línea, en el orden en que se sortean. Se muestra encima del sorteo.</p>
+      <div id="plist" class="plist"></div>
+      <button id="bAddP" style="margin-top:8px">+ Añadir premio</button>
+      <p class="hint">En el orden en que se sortean. El premio que toca se ve encima del sorteo. Si se acaban, sigue como «Sorteo 4», «Sorteo 5»…</p>
     </div>
     <div>
       <h2>Números premiados</h2>
@@ -166,7 +173,7 @@ function parseExc(t){const s=new Set();let bad=[];
     if(!m){bad.push(p);continue}let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];
     if(b-a>200000){bad.push(p);continue}for(let i=a;i<=b;i++)s.add(i)}
   return{s,bad}}
-function premioActual(){const l=st.premios.split('\n').map(x=>x.trim()).filter(Boolean);const k=st.hist.length;return l[k]||('Sorteo '+(k+1))}
+function premioActual(){const l=st.premios.split('\n').map(x=>x.trim());const k=st.hist.length;return l[k]||('Sorteo '+(k+1))}
 function recalc(){
   const d=Math.floor(+st.desde),h=Math.floor(+st.hasta),{s,bad}=parseExc(st.exc);let msg='';
   pool=[];
@@ -265,8 +272,15 @@ function setMode(m){st.modo=m;save();[...$('modes').children].forEach(b=>b.class
   if(m==='wheel')requestAnimationFrame(()=>prepWheel())}
 $('modes').onclick=e=>{const b=e.target.closest('button');if(b&&!busy)setMode(b.dataset.m)};
 const bind=(id,k,ev='input')=>{const el=$(id);if(el.type==='checkbox'){el.checked=st[k];el.addEventListener('change',()=>{st[k]=el.checked;save();recalc()})}else{el.value=st[k];el.addEventListener(ev,()=>{st[k]=el.value;save();recalc()})}};
-bind('desde','desde');bind('hasta','hasta');bind('exc','exc');bind('norep','norep');bind('premios','premios');
-$('titulo').textContent=st.titulo;$('titulo').addEventListener('input',()=>{st.titulo=$('titulo').textContent.trim();document.title=st.titulo||'Sorteo';save()});
+bind('desde','desde');bind('hasta','hasta');bind('exc','exc');bind('norep','norep');bind('nombre','titulo');
+const plist=()=>st.premios.split('\n');
+function renderP(){const l=plist();$('plist').innerHTML=l.map((v,i)=>'<div class="prow"><b>'+(i+1)+'.</b><input type="text" data-i="'+i+'" value="'+esc(v)+'" aria-label="Premio '+(i+1)+'" placeholder="Premio '+(i+1)+'"><button data-x="'+i+'" aria-label="Quitar premio '+(i+1)+'">×</button></div>').join('')}
+$('plist').addEventListener('input',e=>{const i=e.target.dataset.i;if(i==null)return;const l=plist();l[i]=e.target.value;st.premios=l.join('\n');save();recalc()});
+$('plist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const l=plist();l.splice(+b.dataset.x,1);st.premios=l.join('\n');save();renderP();recalc()});
+$('bAddP').onclick=()=>{st.premios=(st.premios?st.premios+'\n':'');save();renderP();recalc();const ins=$('plist').querySelectorAll('input');ins[ins.length-1].focus()};
+renderP();
+$('titulo').textContent=st.titulo;$('titulo').addEventListener('input',()=>{st.titulo=$('titulo').textContent.trim();$('nombre').value=st.titulo;document.title=st.titulo||'Sorteo';save()});
+$('nombre').addEventListener('input',()=>{$('titulo').textContent=st.titulo;document.title=st.titulo||'Sorteo'});
 $('titulo').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
 $('bUndo').onclick=()=>{if(busy||!st.hist.length)return;st.hist.pop();save();$('ballN').textContent='?';$('hub').textContent='¡Suerte!';recalc()};
 let armed=0;$('bReset').onclick=()=>{if(busy)return;if(!armed){armed=setTimeout(()=>{armed=0;$('bReset').textContent='Empezar de nuevo'},3500);$('bReset').textContent='¿Seguro? Pulsa otra vez';return}
